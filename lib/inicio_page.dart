@@ -3,9 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 import 'escaner_rostro_page.dart';
+import 'ingreso_correo_page.dart';
+import 'logo_giratorio.dart';
 import 'niveles_page.dart';
 import 'registro_page.dart';
-import 'logo_giratorio.dart';
 
 class InicioPage extends StatefulWidget {
   const InicioPage({super.key});
@@ -73,11 +74,21 @@ class _InicioPageState extends State<InicioPage> {
     }
   }
 
+  Future<void> _ingresarConCorreo() async {
+    final nombre = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const IngresoCorreoPage()),
+    );
+    if (nombre == null || !mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => BienvenidaPage(nombre: nombre)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -85,7 +96,7 @@ class _InicioPageState extends State<InicioPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                                const Center(child: LogoGiratorio(tamano: 160)),
+                const Center(child: LogoGiratorio(tamano: 160)),
                 const SizedBox(height: 16),
                 Text(
                   'Educonecta',
@@ -119,6 +130,11 @@ class _InicioPageState extends State<InicioPage> {
                                 builder: (_) => const RegistroPage()),
                           ),
                   child: const Text('Crear cuenta'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _cargando ? null : _ingresarConCorreo,
+                  child: const Text('Entrar con correo y contraseña'),
                 ),
               ],
             ),
@@ -163,7 +179,7 @@ class BienvenidaPage extends StatelessWidget {
               child: const Text('Empezar a aprender Dart'),
             ),
             const SizedBox(height: 12),
-                        OutlinedButton(
+            OutlinedButton(
               onPressed: () async {
                 await Supabase.instance.client.auth.signOut();
                 if (context.mounted) {

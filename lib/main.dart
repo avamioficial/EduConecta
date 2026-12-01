@@ -14,7 +14,7 @@ Future<void> main() async {
       systemNavigationBarColor: Marca.fondo,
     ),
   );
-  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
   runApp(const MyApp());
 }
 

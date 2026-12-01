@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'escaner_rostro_page.dart';
 import 'config.dart';
+import 'escaner_rostro_page.dart';
 
 class RegistroPage extends StatefulWidget {
   const RegistroPage({super.key});
@@ -16,9 +16,12 @@ class _RegistroPageState extends State<RegistroPage> {
   final _nombre = TextEditingController();
   final _edad = TextEditingController();
   final _correo = TextEditingController();
+  final _clave = TextEditingController();
+  final _clave2 = TextEditingController();
   String? _pais;
   bool _consentimiento = false;
   bool _guardando = false;
+  bool _ocultar = true;
 
   static const _paises = [
     'Perú', 'Argentina', 'Bolivia', 'Chile', 'Colombia', 'Costa Rica',
@@ -32,6 +35,8 @@ class _RegistroPageState extends State<RegistroPage> {
     _nombre.dispose();
     _edad.dispose();
     _correo.dispose();
+    _clave.dispose();
+    _clave2.dispose();
     super.dispose();
   }
 
@@ -45,6 +50,7 @@ class _RegistroPageState extends State<RegistroPage> {
       _mensaje('Debes aceptar el uso de tu rostro para continuar');
       return;
     }
+
     final embedding = await Navigator.of(context).push<List<double>>(
       MaterialPageRoute(
         builder: (_) => const EscanerRostroPage(titulo: 'Registro de rostro'),
@@ -62,14 +68,15 @@ class _RegistroPageState extends State<RegistroPage> {
           'edad': int.parse(_edad.text.trim()),
           'pais': _pais,
           'correo': _correo.text.trim().toLowerCase(),
-          'embedding': embedding,
+          'password': _clave.text,
+          'embeddings': [embedding],
         },
       );
       if (!mounted) return;
       _formKey.currentState!.reset();
       _pais = null;
       _consentimiento = false;
-      _mensaje('Registro guardado ✅');
+      _mensaje('Registro guardado ✅ Ya puedes ingresar con tu rostro');
     } on FunctionException catch (e) {
       if (!mounted) return;
       final detalle = e.details;
@@ -143,6 +150,40 @@ class _RegistroPageState extends State<RegistroPage> {
                           .hasMatch((v ?? '').trim());
                       return ok ? null : 'Correo no válido';
                     },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _clave,
+                    obscureText: _ocultar,
+                    decoration: InputDecoration(
+                      labelText: 'Contraseña de respaldo',
+                      helperText:
+                          'Mínimo 8 caracteres. Sirve si el rostro falla.',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _ocultar ? Icons.visibility : Icons.visibility_off,
+                        ),
+                        onPressed: () => setState(() => _ocultar = !_ocultar),
+                      ),
+                    ),
+                    validator: (v) {
+                      final t = v ?? '';
+                      if (t.length < 8) return 'Usa al menos 8 caracteres';
+                      if (t.length > 72) return 'Máximo 72 caracteres';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _clave2,
+                    obscureText: _ocultar,
+                    decoration: const InputDecoration(
+                      labelText: 'Repite la contraseña',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        v == _clave.text ? null : 'Las contraseñas no coinciden',
                   ),
                   const SizedBox(height: 8),
                   CheckboxListTile(
