@@ -7,13 +7,19 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_litert/flutter_litert.dart' show rotationForFrame;
 
-enum _Paso { parpadear, girar, mirarFrente }
+enum _Paso { parpadear, girar, mirarFrente, ladoUno, ladoOpuesto }
 
-/// Pide retos de prueba de vida, captura el rostro y devuelve su vector.
+/// Pide retos de prueba de vida, captura el rostro y devuelve sus vectores.
+/// [muestras] es cuántas capturas devuelve: 1 para ingresar, 3 para registrarse.
 class EscanerRostroPage extends StatefulWidget {
-  const EscanerRostroPage({super.key, this.titulo = 'Escáner de rostro'});
+  const EscanerRostroPage({
+    super.key,
+    this.titulo = 'Escáner de rostro',
+    this.muestras = 1,
+  });
 
   final String titulo;
+  final int muestras;
 
   @override
   State<EscanerRostroPage> createState() => _EscanerRostroPageState();
@@ -32,7 +38,9 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
 
   bool _vioAbiertos = false;
   bool _vioCerrados = false;
-  int _framesFrontales = 0;
+  int _framesBuenos = 0;
+  double _ladoElegido = 0;
+  final List<List<double>> _capturas = [];
   bool _procesandoFrame = false;
   bool _capturando = false;
 
@@ -40,7 +48,12 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
   void initState() {
     super.initState();
     final retos = [_Paso.parpadear, _Paso.girar]..shuffle(Random());
-    _pasos = [...retos, _Paso.mirarFrente];
+    _pasos = [
+      ...retos,
+      _Paso.mirarFrente,
+      if (widget.muestras >= 2) _Paso.ladoUno,
+      if (widget.muestras >= 3) _Paso.ladoOpuesto,
+    ];
     _mensaje = _textoPaso();
     if (kIsWeb) {
       _error = 'El escáner facial solo está disponible en la app del celular '
@@ -51,7 +64,7 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
   }
 
   String _textoPaso() {
-    if (_indice >= _pasos.length) return 'Capturando...';
+    if (_capturando || _indice >= _pasos.length) return 'Capturando...';
     final titulo = 'Paso ${_indice + 1} de ${_pasos.length}\n';
     switch (_pasos[_indice]) {
       case _Paso.parpadear:
@@ -60,6 +73,10 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
         return '${titulo}Gira la cabeza hacia un lado ↔️';
       case _Paso.mirarFrente:
         return '${titulo}Mira al frente sin moverte';
+      case _Paso.ladoUno:
+        return '${titulo}Gira un poco la cabeza hacia un lado y mira la cámara';
+      case _Paso.ladoOpuesto:
+        return '${titulo}Ahora gira un poco hacia el lado contrario';
     }
   }
 
@@ -70,7 +87,7 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
   void _reiniciarPaso() {
     _vioAbiertos = false;
     _vioCerrados = false;
-    _framesFrontales = 0;
+    _framesBuenos = 0;
     _inicioPaso = DateTime.now();
   }
 
@@ -138,8 +155,16 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
     }
   }
 
+  // Giro suave de la cabeza (entre 10 y 28 grados) con los ojos abiertos.
+  bool _ladoValido(Face cara, double yaw) {
+    final ojos = ((cara.leftEyeOpenProbability ?? 0) +
+            (cara.rightEyeOpenProbability ?? 0)) /
+        2;
+    return yaw.abs() >= 10 && yaw.abs() <= 28 && ojos > 0.5;
+  }
+
   void _evaluar(List<Face> caras) {
-    if (_indice >= _pasos.length) return;
+    if (_capturando || _indice >= _pasos.length) return;
 
     if (DateTime.now().difference(_inicioPaso) > const Duration(seconds: 20)) {
       _reiniciarPaso();
@@ -178,11 +203,30 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
         final izq = cara.leftEyeOpenProbability ?? 0;
         final der = cara.rightEyeOpenProbability ?? 0;
         if (yaw.abs() < 10 && izq > 0.6 && der > 0.6) {
-          _framesFrontales++;
+          _framesBuenos++;
         } else {
-          _framesFrontales = 0;
+          _framesBuenos = 0;
         }
-        if (_framesFrontales >= 3) _capturar();
+        if (_framesBuenos >= 3) _capturar();
+      case _Paso.ladoUno:
+        final yaw = cara.headEulerAngleY ?? 0;
+        if (_ladoValido(cara, yaw)) {
+          _framesBuenos++;
+        } else {
+          _framesBuenos = 0;
+        }
+        if (_framesBuenos >= 3) {
+          _ladoElegido = yaw.sign;
+          _capturar();
+        }
+      case _Paso.ladoOpuesto:
+        final yaw = cara.headEulerAngleY ?? 0;
+        if (_ladoValido(cara, yaw) && yaw.sign == -_ladoElegido) {
+          _framesBuenos++;
+        } else {
+          _framesBuenos = 0;
+        }
+        if (_framesBuenos >= 3) _capturar();
     }
   }
 
@@ -197,12 +241,11 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
     final d = _detector;
     if (c == null || d == null || _capturando) return;
     _capturando = true;
-    _indice = _pasos.length;
     _mostrar('Capturando...');
 
     XFile? foto;
-    List<double>? resultado;
-    String? error;
+    List<double>? muestra;
+    String error = 'No se pudo capturar tu rostro. Intenta de nuevo';
     try {
       await c.stopImageStream();
       final tomada = await c.takePicture();
@@ -216,7 +259,7 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
         error = 'No se pudo confirmar tu rostro. Intenta de nuevo';
       } else {
         final emb = await d.getFaceEmbedding(caras.first, bytes);
-        resultado = List<double>.from(emb as Iterable);
+        muestra = List<double>.from(emb as Iterable);
       }
     } catch (e) {
       error = 'Error al capturar: $e';
@@ -229,15 +272,22 @@ class _EscanerRostroPageState extends State<EscanerRostroPage> {
     }
 
     if (!mounted) return;
-    if (resultado != null) {
-      Navigator.of(context).pop(resultado);
-      return;
-    }
 
-    _capturando = false;
-    _indice = 0;
-    _reiniciarPaso();
-    setState(() => _mensaje = '$error\n${_textoPaso()}');
+    if (muestra != null) {
+      _capturas.add(muestra);
+      if (_capturas.length >= widget.muestras) {
+        Navigator.of(context).pop(List<List<double>>.from(_capturas));
+        return;
+      }
+      _indice++;
+      _capturando = false;
+      _reiniciarPaso();
+      setState(() => _mensaje = _textoPaso());
+    } else {
+      _capturando = false;
+      _reiniciarPaso();
+      setState(() => _mensaje = '$error\n${_textoPaso()}');
+    }
     try {
       await c.startImageStream(_alLlegarFrame);
     } catch (_) {}

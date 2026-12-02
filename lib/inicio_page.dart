@@ -23,19 +23,18 @@ class _InicioPageState extends State<InicioPage> {
   }
 
   Future<void> _ingresar() async {
-    final embedding = await Navigator.of(context).push<List<double>>(
+        final muestras = await Navigator.of(context).push<List<List<double>>>(
       MaterialPageRoute(
         builder: (_) => const EscanerRostroPage(titulo: 'Ingresar con rostro'),
       ),
     );
-    if (embedding == null || !mounted) return;
-
+    if (muestras == null || muestras.isEmpty || !mounted) return;
     setState(() => _cargando = true);
     try {
       final respuesta = await Supabase.instance.client.functions.invoke(
         'ingresar',
         headers: {'apikey': supabaseKey},
-        body: {'embedding': embedding},
+        body: {'embedding': muestras.first},
       );
       final datos = respuesta.data;
       final nombre = (datos is Map && datos['usuario'] is Map)

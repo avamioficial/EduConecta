@@ -51,12 +51,15 @@ class _RegistroPageState extends State<RegistroPage> {
       return;
     }
 
-    final embedding = await Navigator.of(context).push<List<double>>(
+        final muestras = await Navigator.of(context).push<List<List<double>>>(
       MaterialPageRoute(
-        builder: (_) => const EscanerRostroPage(titulo: 'Registro de rostro'),
+        builder: (_) => const EscanerRostroPage(
+          titulo: 'Registro de rostro',
+          muestras: 3,
+        ),
       ),
     );
-    if (embedding == null || !mounted) return;
+    if (muestras == null || !mounted) return;
 
     setState(() => _guardando = true);
     try {
@@ -69,7 +72,7 @@ class _RegistroPageState extends State<RegistroPage> {
           'pais': _pais,
           'correo': _correo.text.trim().toLowerCase(),
           'password': _clave.text,
-          'embeddings': [embedding],
+          'embeddings': muestras,
         },
       );
       if (!mounted) return;
