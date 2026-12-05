@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'modelos.dart';
 import 'tema.dart';
+import 'tigre_guia.dart';
 
 class CodigoBloque extends StatelessWidget {
   const CodigoBloque(this.codigo, {super.key});
@@ -56,13 +57,18 @@ class _LeccionPageState extends State<LeccionPage> {
   int? _elegida;
   int _aciertos = 0;
   String? _estadoGuardado;
+  String _mensajeTigre = '';
 
   int get _total => 1 + widget.leccion.ejercicios.length;
 
   void _responder(Ejercicio e, int i) {
+    final acerto = i == e.correcta;
     setState(() {
       _elegida = i;
-      if (i == e.correcta) _aciertos++;
+      if (acerto) _aciertos++;
+      _mensajeTigre = MensajesTigre.uno(
+        acerto ? MensajesTigre.aciertos : MensajesTigre.fallos,
+      );
     });
   }
 
@@ -70,6 +76,12 @@ class _LeccionPageState extends State<LeccionPage> {
     setState(() {
       _paso++;
       _elegida = null;
+      if (_paso == _total) {
+        final perfecto = _aciertos == widget.leccion.ejercicios.length;
+        _mensajeTigre = MensajesTigre.uno(
+          perfecto ? MensajesTigre.perfecto : MensajesTigre.parcial,
+        );
+      }
     });
     if (_paso == _total) _guardarProgreso();
   }
@@ -80,6 +92,7 @@ class _LeccionPageState extends State<LeccionPage> {
       _elegida = null;
       _aciertos = 0;
       _estadoGuardado = null;
+      _mensajeTigre = '';
     });
   }
 
@@ -134,6 +147,8 @@ class _LeccionPageState extends State<LeccionPage> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        TigreGuia(mensaje: '¡Hola! Hoy vas a aprender: ${l.titulo}'),
+        const SizedBox(height: 20),
         Text(
           l.explicacion,
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
@@ -175,6 +190,8 @@ class _LeccionPageState extends State<LeccionPage> {
           ),
         if (respondido) ...[
           const SizedBox(height: 6),
+          TigreGuia(mensaje: _mensajeTigre, color: colorAviso),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -182,20 +199,7 @@ class _LeccionPageState extends State<LeccionPage> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: colorAviso),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  acerto ? '¡Correcto! ✅' : 'Casi 😅',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Text(e.explicacion),
-              ],
-            ),
+            child: Text(e.explicacion),
           ),
           const SizedBox(height: 20),
           FilledButton(
@@ -211,14 +215,19 @@ class _LeccionPageState extends State<LeccionPage> {
     final n = l.ejercicios.length;
     final perfecto = _aciertos == n;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              perfecto ? '🏆' : '💪',
-              style: const TextStyle(fontSize: 64),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Image.asset(
+                'assets/logo_tigre.png',
+                width: 120,
+                height: 120,
+                fit: BoxFit.cover,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -227,6 +236,15 @@ class _LeccionPageState extends State<LeccionPage> {
             ),
             const SizedBox(height: 8),
             Text('Acertaste $_aciertos de $n'),
+            const SizedBox(height: 12),
+            Text(
+              _mensajeTigre,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Marca.celeste,
+                    fontStyle: FontStyle.italic,
+                  ),
+            ),
             if (!perfecto) ...[
               const SizedBox(height: 8),
               const Text(

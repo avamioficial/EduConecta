@@ -38,6 +38,10 @@ ThemeData temaEduconecta() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: esquema,
-    scaffoldBackgroundColor: Marca.fondo,
+      scaffoldBackgroundColor: Marca.fondo,
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: Marca.naranja,
+      linearTrackColor: Marca.borde,
+    ),
   );
 }
